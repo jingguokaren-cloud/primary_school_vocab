@@ -12,6 +12,9 @@
     <script src="https://cdn.bootcdn.net/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
     <!-- HanziWriter - 使用与旧版本相同的 CDN -->
     <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js"></script>
+    <script src="https://static.cloudbase.net/cloudbase-js-sdk/3.4.2/cloudbase.full.js"></script>
+    <script src="cloud-config.js"></script>
+    <script src="vocab-cloud-sync.js"></script>
     <link href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
     <!-- Tailwind CSS 预编译样式表 -->
     <link href="https://cdn.bootcdn.net/ajax/libs/tailwindcss/2.2.19/tailwind.min.css" rel="stylesheet">
@@ -246,21 +249,80 @@
         .safe-area-bottom {
             padding-bottom: env(safe-area-inset-bottom);
         }
+
+        .cloud-session-controls {
+            position: fixed;
+            right: 16px;
+            bottom: max(16px, env(safe-area-inset-bottom));
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px;
+            border: 1px solid rgba(255, 255, 255, .7);
+            border-radius: 14px;
+            background: rgba(31, 41, 55, .92);
+            box-shadow: 0 8px 24px rgba(31, 41, 55, .28);
+            color: white;
+            backdrop-filter: blur(8px);
+        }
+
+        .cloud-session-controls[hidden] {
+            display: none;
+        }
+
+        .cloud-session-status {
+            max-width: 220px;
+            padding: 0 4px;
+            overflow: hidden;
+            font-size: 12px;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .cloud-session-button {
+            border: 1px solid rgba(255, 255, 255, .42);
+            border-radius: 9px;
+            padding: 7px 10px;
+            background: rgba(255, 255, 255, .12);
+            color: white;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .cloud-session-button:hover,
+        .cloud-session-button:focus-visible {
+            background: rgba(255, 255, 255, .24);
+        }
+
+        @media (max-width: 640px) {
+            .cloud-session-controls {
+                left: 10px;
+                right: 10px;
+                bottom: max(10px, env(safe-area-inset-bottom));
+                justify-content: flex-end;
+            }
+
+            .cloud-session-status {
+                margin-right: auto;
+            }
+        }
     </style>
 </head>
 
 <body>
+    <div class="cloud-session-controls" id="cloudSessionControls" hidden>
+        <span class="cloud-session-status" id="cloudSessionStatus">云端记录已连接</span>
+        <button class="cloud-session-button" id="cloudSyncNow" type="button">立即同步</button>
+        <button class="cloud-session-button" id="cloudLogout" type="button">退出账号</button>
+    </div>
     <div id="root"></div>
     <!-- 独立的 HanziWriter 容器，不受 React 管理 -->
     <div id="hanzi-writer-container" style="display: none; position: fixed; pointer-events: none;"></div>
 
     <script type="text/babel">
         const { useState, useEffect, useRef, useMemo } = React;
-
-        // ==========================================
-        //         白名单配置 (Whitelist)
-        // ==========================================
-        const ALLOWED_USERS = ['王一恒', '刘彦泽', '王一昕', '郭正颖', '张蔚然'];
 
         // ==========================================
         //              数据中心 (Data Center)
@@ -2142,13 +2204,17 @@
         // ==========================================
 
         const App = () => {
-            // 登录状态
-            const [currentUser, setCurrentUser] = useState(() => localStorage.getItem('vocab_current_user') || null);
+            // CloudBase 登录状态
+            const [authReady, setAuthReady] = useState(false);
+            const [currentUser, setCurrentUser] = useState(null);
             const [loginInput, setLoginInput] = useState('');
+            const [loginPassword, setLoginPassword] = useState('');
             const [loginError, setLoginError] = useState('');
+            const [loginBusy, setLoginBusy] = useState(false);
+            const [syncStatus, setSyncStatus] = useState('正在连接 CloudBase…');
 
             // 全局状态
-            const [currentBookId, setCurrentBookId] = useState(() => localStorage.getItem('vocab_current_book') || null);
+            const [currentBookId, setCurrentBookId] = useState(null);
             const [mode, setMode] = useState('shelf'); // 'shelf' (书架), 'select' (选课), 'review', 'practice', 'complete'
 
             // 当前激活的课本数据
@@ -2158,15 +2224,9 @@
             const [currentLesson, setCurrentLesson] = useState(null);
             const [wordList, setWordList] = useState([]);
             const [currentIndex, setCurrentIndex] = useState(0);
-            const [favorites, setFavorites] = useState(() => {
-                try { return JSON.parse(localStorage.getItem('vocab_favorites_v3')) || []; }
-                catch { return []; }
-            });
+            const [favorites, setFavorites] = useState([]);
             // 已完成的课程 { "lessonId": true }
-            const [completedLessons, setCompletedLessons] = useState(() => {
-                try { return JSON.parse(localStorage.getItem('vocab_completed_lessons')) || {}; }
-                catch { return {}; }
-            });
+            const [completedLessons, setCompletedLessons] = useState({});
             const [wrongCount, setWrongCount] = useState(0);
             const [isPlaying, setIsPlaying] = useState(false);
             const [showHint, setShowHint] = useState(false);
@@ -2175,32 +2235,72 @@
 
             const writerRef = useRef(null);
             const writerContainerRef = useRef(null);
+            const cloudStoreRef = useRef(null);
+            const cloudHydratedRef = useRef(false);
 
-            // 如果有上次记录，自动进入
+            // 初始化 CloudBase，并恢复同一账号的本机与云端记录
             useEffect(() => {
-                const lastBook = localStorage.getItem('vocab_current_book');
-                if (lastBook && TEXTBOOK_LIBRARY[lastBook]) {
-                    setCurrentBookId(lastBook);
-                    setMode('select');
-                } else {
-                    setMode('shelf');
-                }
-
                 // 加载音频索引
                 fetch('audio/index.json').then(r => r.json()).then(setAudioIndex).catch(e => console.log('No audio index'));
+
+                let cancelled = false;
+                try {
+                    const store = window.createPrimaryVocabCloudStore({ onStatus: setSyncStatus });
+                    cloudStoreRef.current = store;
+                    setLoginInput(store.getLastUsername());
+                    store.restore().then((session) => {
+                        if (cancelled) return;
+                        if (session) {
+                            const savedState = session.state || {};
+                            setCurrentUser({
+                                userId: session.userId,
+                                username: session.username,
+                                displayName: session.displayName
+                            });
+                            setFavorites(savedState.favorites || []);
+                            setCompletedLessons(savedState.completedLessons || {});
+                            const savedBookId = TEXTBOOK_LIBRARY[savedState.currentBookId]
+                                ? savedState.currentBookId
+                                : null;
+                            setCurrentBookId(savedBookId);
+                            setMode(savedBookId ? 'select' : 'shelf');
+                            cloudHydratedRef.current = true;
+                        }
+                        setAuthReady(true);
+                    });
+                } catch (error) {
+                    console.error('CloudBase 初始化失败', error);
+                    setLoginError('云端登录暂不可用，请稍后刷新重试');
+                    setSyncStatus('CloudBase 初始化失败');
+                    setAuthReady(true);
+                }
+
+                return () => { cancelled = true; };
             }, []);
+
+            // 登录后，所有学习状态先按 UID 保存到本机，再自动同步到 CloudBase
+            useEffect(() => {
+                if (!currentUser || !cloudHydratedRef.current || !cloudStoreRef.current) return;
+                cloudStoreRef.current.queueSave(
+                    { favorites, completedLessons, currentBookId },
+                    {
+                        favoriteCount: favorites.length,
+                        completedLessonCount: Object.keys(completedLessons).length,
+                        currentBookId,
+                        lastMode: mode
+                    }
+                );
+            }, [favorites, completedLessons, currentBookId, currentUser, mode]);
 
             // 切换课本
             const selectBook = (bookId) => {
                 if (TEXTBOOK_LIBRARY[bookId].status === 'coming') return;
                 setCurrentBookId(bookId);
-                localStorage.setItem('vocab_current_book', bookId);
                 setMode('select');
             };
 
             const backToShelf = () => {
                 setCurrentBookId(null);
-                localStorage.removeItem('vocab_current_book');
                 setMode('shelf');
             };
 
@@ -2317,7 +2417,6 @@
                             if (currentItem && !favorites.find(f => f.c === currentItem.c && f.w === currentItem.w)) {
                                 const newFavs = [...favorites, currentItem];
                                 setFavorites(newFavs);
-                                localStorage.setItem('vocab_favorites_v3', JSON.stringify(newFavs));
                             }
                         },
                         onCorrectStroke: () => setFeedback({ text: "正确", type: "success" }),
@@ -2328,7 +2427,6 @@
                             if (currentIndex >= wordList.length - 1 && currentLesson) {
                                 const newCompleted = { ...completedLessons, [currentLesson.id]: Date.now() };
                                 setCompletedLessons(newCompleted);
-                                localStorage.setItem('vocab_completed_lessons', JSON.stringify(newCompleted));
                             }
                         }
                     });
@@ -2366,7 +2464,6 @@
                 if (exists) newFavs = favorites.filter(f => f !== exists);
                 else newFavs = [...favorites, item];
                 setFavorites(newFavs);
-                localStorage.setItem('vocab_favorites_v3', JSON.stringify(newFavs));
             };
 
             // 启动复习
@@ -2391,33 +2488,97 @@
 
             // ================= 视图渲染 =================
 
-            // 登录验证函数
-            const handleLogin = () => {
-                const name = loginInput.trim();
-                if (ALLOWED_USERS.includes(name)) {
-                    setCurrentUser(name);
-                    localStorage.setItem('vocab_current_user', name);
-                    setLoginError('');
-                    document.title = name + '小学语文生字听写';
-                } else {
-                    setLoginError('姓名未在名单中，请重新输入');
+            // CloudBase 账号密码登录
+            const handleLogin = async (event) => {
+                if (event) event.preventDefault();
+                const username = loginInput.trim();
+                if (!username || !loginPassword) {
+                    setLoginError('请输入学生账号和密码');
+                    return;
+                }
+
+                setLoginBusy(true);
+                setLoginError('');
+                try {
+                    const session = await cloudStoreRef.current.login(username, loginPassword);
+                    const savedState = session.state || {};
+                    setCurrentUser({
+                        userId: session.userId,
+                        username: session.username,
+                        displayName: session.displayName
+                    });
+                    setFavorites(savedState.favorites || []);
+                    setCompletedLessons(savedState.completedLessons || {});
+                    const savedBookId = TEXTBOOK_LIBRARY[savedState.currentBookId]
+                        ? savedState.currentBookId
+                        : null;
+                    setCurrentBookId(savedBookId);
+                    setMode(savedBookId ? 'select' : 'shelf');
+                    cloudHydratedRef.current = true;
+                } catch (error) {
+                    setLoginError(error?.message || '登录失败，请检查账号和密码');
+                    setSyncStatus('登录失败');
+                } finally {
+                    setLoginPassword('');
+                    setLoginBusy(false);
                 }
             };
 
             // 退出登录
-            const handleLogout = () => {
+            const handleLogout = async () => {
+                try {
+                    await cloudStoreRef.current?.logout();
+                } catch (error) {
+                    console.error('退出 CloudBase 失败', error);
+                }
+                cloudHydratedRef.current = false;
                 setCurrentUser(null);
-                localStorage.removeItem('vocab_current_user');
-                setLoginInput('');
+                setCurrentBookId(null);
+                setFavorites([]);
+                setCompletedLessons({});
+                setCurrentLesson(null);
+                setWordList([]);
+                setMode('shelf');
+                setLoginPassword('');
+                setLoginError('');
                 document.title = '小学语文生字听写';
             };
+
+            // React 视图之外的固定同步与退出控件，确保所有学习模式下都能使用
+            useEffect(() => {
+                const panel = document.getElementById('cloudSessionControls');
+                const status = document.getElementById('cloudSessionStatus');
+                const syncButton = document.getElementById('cloudSyncNow');
+                const logoutButton = document.getElementById('cloudLogout');
+                if (!panel || !status || !syncButton || !logoutButton) return;
+
+                panel.hidden = !currentUser;
+                status.textContent = syncStatus;
+                syncButton.onclick = () => cloudStoreRef.current?.syncNow();
+                logoutButton.onclick = handleLogout;
+                return () => {
+                    syncButton.onclick = null;
+                    logoutButton.onclick = null;
+                };
+            }, [currentUser, syncStatus]);
 
             // 更新页面标题
             useEffect(() => {
                 if (currentUser) {
-                    document.title = currentUser + '小学语文生字听写';
+                    document.title = currentUser.displayName + ' · 小学语文生字听写';
                 }
             }, [currentUser]);
+
+            if (!authReady) {
+                return (
+                    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 p-6">
+                        <div className="text-center text-indigo-600">
+                            <div className="w-14 h-14 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mx-auto mb-4"></div>
+                            <p className="font-bold">正在连接云端学习记录…</p>
+                        </div>
+                    </div>
+                );
+            }
 
             // 0. 登录页面 (Login View)
             if (!currentUser) {
@@ -2426,30 +2587,50 @@
                         <div className="bg-white rounded-3xl shadow-2xl p-8 max-w-md w-full text-center">
                             <div className="text-6xl mb-4">📚</div>
                             <h1 className="text-3xl font-extrabold text-gray-800 mb-2">小学语文生字本</h1>
-                            <p className="text-gray-500 mb-8">请输入你的姓名开始学习</p>
+                            <p className="text-gray-500 mb-8">登录后进入生字本，学习记录可跨设备恢复</p>
 
-                            <input
-                                type="text"
-                                value={loginInput}
-                                onChange={(e) => { setLoginInput(e.target.value); setLoginError(''); }}
-                                onKeyPress={(e) => e.key === 'Enter' && handleLogin()}
-                                placeholder="请输入姓名"
-                                className="w-full px-6 py-4 text-xl text-center border-2 border-gray-200 rounded-2xl focus:border-blue-500 focus:outline-none mb-4 transition-colors"
-                                autoFocus
-                            />
+                            <form onSubmit={handleLogin}>
+                                <input
+                                    type="text"
+                                    value={loginInput}
+                                    onChange={(e) => { setLoginInput(e.target.value); setLoginError(''); }}
+                                    placeholder="学生账号"
+                                    autoComplete="username"
+                                    minLength="5"
+                                    maxLength="24"
+                                    required
+                                    className="w-full px-6 py-4 text-lg text-center border-2 border-gray-200 rounded-2xl focus:border-blue-500 focus:outline-none mb-3 transition-colors"
+                                    autoFocus
+                                />
 
-                            {loginError && (
-                                <div className="text-red-500 mb-4 font-medium">
-                                    <i className="fas fa-exclamation-circle mr-2"></i>{loginError}
-                                </div>
-                            )}
+                                <input
+                                    type="password"
+                                    value={loginPassword}
+                                    onChange={(e) => { setLoginPassword(e.target.value); setLoginError(''); }}
+                                    placeholder="密码"
+                                    autoComplete="current-password"
+                                    minLength="8"
+                                    maxLength="32"
+                                    required
+                                    className="w-full px-6 py-4 text-lg text-center border-2 border-gray-200 rounded-2xl focus:border-blue-500 focus:outline-none mb-4 transition-colors"
+                                />
 
-                            <button
-                                onClick={handleLogin}
-                                className="w-full bg-gradient-to-r from-blue-500 to-indigo-500 text-white text-xl font-bold py-4 rounded-2xl hover:from-blue-600 hover:to-indigo-600 transition-all shadow-lg shadow-blue-200"
-                            >
-                                开始学习 <i className="fas fa-arrow-right ml-2"></i>
-                            </button>
+                                {loginError && (
+                                    <div className="text-red-500 mb-4 font-medium">
+                                        <i className="fas fa-exclamation-circle mr-2"></i>{loginError}
+                                    </div>
+                                )}
+
+                                <button
+                                    type="submit"
+                                    disabled={loginBusy}
+                                    className="w-full bg-gradient-to-r from-blue-500 to-indigo-500 disabled:opacity-60 text-white text-xl font-bold py-4 rounded-2xl hover:from-blue-600 hover:to-indigo-600 transition-all shadow-lg shadow-blue-200"
+                                >
+                                    {loginBusy ? '正在登录…' : '登录并同步'} <i className="fas fa-arrow-right ml-2"></i>
+                                </button>
+                            </form>
+
+                            <p className="text-xs text-gray-400 mt-5">使用与 NCE 相同的学生账号；密码不会保存到网页代码中。</p>
                         </div>
                     </div>
                 );
@@ -2461,8 +2642,8 @@
                 return (
                     <div className="min-h-screen p-6 max-w-5xl mx-auto">
                         <header className="mb-10 text-center">
-                            <div className="inline-block px-8 py-3 bg-gradient-to-r from-blue-500 to-indigo-500 text-white text-3xl font-bold rounded-full mb-6 cursor-pointer hover:opacity-80 shadow-lg shadow-indigo-300 animate-pulse" onClick={handleLogout} title="点击切换用户">
-                                ⭐ {currentUser}专属 ⭐
+                            <div className="inline-block px-8 py-3 bg-gradient-to-r from-blue-500 to-indigo-500 text-white text-3xl font-bold rounded-full mb-6 shadow-lg shadow-indigo-300 animate-pulse">
+                                ⭐ {currentUser.displayName}专属 ⭐
                             </div>
                             <p className="text-gray-500 mb-4">选择年级和课本开始学习</p>
                             {favorites.length > 0 && (
@@ -2548,7 +2729,6 @@
                                         const newCompleted = { ...completedLessons };
                                         delete newCompleted[lesson.id];
                                         setCompletedLessons(newCompleted);
-                                        localStorage.setItem('vocab_completed_lessons', JSON.stringify(newCompleted));
                                     }
                                 };
                                 return (
@@ -2652,7 +2832,6 @@
                                         onClick={() => {
                                             if (confirm('确定要清空收藏夹吗？')) {
                                                 setFavorites([]);
-                                                localStorage.setItem('vocab_favorites_v3', JSON.stringify([]));
                                             }
                                         }}
                                         className="text-red-400 hover:text-red-600 text-sm"
@@ -2828,7 +3007,7 @@
                         </div>
 
                         <button
-                            onClick={() => { localStorage.clear(); window.location.reload(); }}
+                            onClick={() => window.location.reload()}
                             className="px-6 py-2 bg-white border border-gray-300 rounded-full shadow-sm hover:bg-gray-50 text-sm"
                         >
                             清除缓存并重试
