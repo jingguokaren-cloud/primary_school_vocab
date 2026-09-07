@@ -895,6 +895,15 @@
             '祈祷': 'qí dǎo',
         };
 
+        // 新版四上表格按图片逐字录入；单字也保留为可朗读的练习词。
+        const makeCharList = (text) => Array.from(text).map(c => ({ c, w: c }));
+        const makeCharLesson = (id, section, title, text) => ({
+            id,
+            section,
+            title,
+            chars: makeCharList(text)
+        });
+
         // 课本库
         const TEXTBOOK_LIBRARY = {
             // 一年级
@@ -1858,151 +1867,65 @@
                 term: "上册",
                 status: "active",
                 lessons: [
-                    {
-                        id: 4101, title: "课文1", chars: [
-                            { c: "潮", w: "潮水" }, { c: "据", w: "根据" }, { c: "堤", w: "堤坝" }, { c: "阔", w: "宽阔" },
-                            { c: "盼", w: "盼望" }, { c: "滚", w: "滚动" }, { c: "顿", w: "顿时" }, { c: "逐", w: "逐渐" },
-                            { c: "渐", w: "渐渐" }, { c: "堵", w: "堵塞" }, { c: "犹", w: "犹如" }, { c: "崩", w: "崩塌" },
-                            { c: "震", w: "震动" }, { c: "霎", w: "霎时" }, { c: "余", w: "多余" }
-                        ]
-                    },
-                    {
-                        id: 4102, title: "课文2", chars: [
-                            { c: "淘", w: "淘气" }, { c: "牵", w: "牵挂" }, { c: "鹅", w: "白鹅" }, { c: "卵", w: "鸟卵" },
-                            { c: "坑", w: "坑洼" }, { c: "洼", w: "水洼" }, { c: "填", w: "填满" }, { c: "庄", w: "庄稼" },
-                            { c: "稼", w: "庄稼" }, { c: "俗", w: "习俗" }, { c: "跃", w: "跳跃" }, { c: "葡", w: "葡萄" },
-                            { c: "萄", w: "葡萄" }, { c: "稻", w: "稻田" }, { c: "熟", w: "成熟" }
-                        ]
-                    },
-                    {
-                        id: 4105, title: "课文5", chars: [
-                            { c: "疏", w: "疏远" }, { c: "按", w: "按照" }, { c: "舒", w: "舒服" }, { c: "适", w: "适合" },
-                            { c: "暗", w: "黑暗" }, { c: "恐", w: "恐怕" }, { c: "僵", w: "僵硬" }, { c: "硬", w: "坚硬" },
-                            { c: "枪", w: "枪支" }, { c: "耐", w: "耐心" }, { c: "探", w: "探索" }, { c: "愉", w: "愉快" },
-                            { c: "曾", w: "曾经" }, { c: "沟", w: "水沟" }, { c: "溢", w: "洋溢" }
-                        ]
-                    },
-                    {
-                        id: 4106, title: "课文6", chars: [
-                            { c: "蚁", w: "蚂蚁" }, { c: "弃", w: "抛弃" }, { c: "科", w: "科学" }, { c: "横", w: "横竖" },
-                            { c: "竖", w: "竖立" }, { c: "绳", w: "绳子" }, { c: "系", w: "联系" }, { c: "姐", w: "姐妹" },
-                            { c: "证", w: "证明" }, { c: "复", w: "复习" }, { c: "研", w: "研究" }, { c: "究", w: "研究" },
-                            { c: "达", w: "到达" }, { c: "驾", w: "驾驶" }, { c: "驶", w: "行驶" }
-                        ]
-                    },
-                    {
-                        id: 4107, title: "课文7", chars: [
-                            { c: "唤", w: "呼唤" }, { c: "纪", w: "世纪" }, { c: "技", w: "技术" }, { c: "改", w: "改变" },
-                            { c: "程", w: "过程" }, { c: "超", w: "超过" }, { c: "亿", w: "亿万" }, { c: "核", w: "核心" },
-                            { c: "奥", w: "奥秘" }, { c: "益", w: "利益" }, { c: "联", w: "联合" }, { c: "质", w: "品质" },
-                            { c: "哲", w: "哲学" }, { c: "任", w: "任务" }, { c: "善", w: "善良" }
-                        ]
-                    },
-                    {
-                        id: 4109, title: "课文9", chars: [
-                            { c: "暮", w: "暮色" }, { c: "吟", w: "吟诵" }, { c: "题", w: "题目" }, { c: "侧", w: "侧面" },
-                            { c: "峰", w: "山峰" }, { c: "庐", w: "庐山" }, { c: "缘", w: "缘分" }, { c: "降", w: "降落" },
-                            { c: "费", w: "费用" }, { c: "须", w: "必须" }, { c: "逊", w: "谦逊" }, { c: "输", w: "输赢" }
-                        ]
-                    },
-                    {
-                        id: 4110, title: "课文10", chars: [
-                            { c: "虎", w: "老虎" }, { c: "操", w: "操场" }, { c: "占", w: "占领" }, { c: "嫩", w: "嫩绿" },
-                            { c: "顺", w: "顺利" }, { c: "均", w: "平均" }, { c: "叠", w: "重叠" }, { c: "隙", w: "空隙" },
-                            { c: "茎", w: "茎叶" }, { c: "柄", w: "把柄" }, { c: "萎", w: "枯萎" }, { c: "瞧", w: "瞧见" }, { c: "固", w: "固定" }
-                        ]
-                    },
-                    {
-                        id: 4111, title: "课文11", chars: [
-                            { c: "宅", w: "住宅" }, { c: "临", w: "临时" }, { c: "慎", w: "谨慎" }, { c: "选", w: "选择" },
-                            { c: "择", w: "选择" }, { c: "址", w: "地址" }, { c: "良", w: "良好" }, { c: "穴", w: "洞穴" },
-                            { c: "厅", w: "客厅" }, { c: "卧", w: "卧室" }, { c: "专", w: "专心" }, { c: "即", w: "即刻" }, { c: "较", w: "比较" }
-                        ]
-                    },
-                    {
-                        id: 4112, title: "课文12", chars: [
-                            { c: "眸", w: "眼眸" }, { c: "翻", w: "翻开" }, { c: "斧", w: "斧头" }, { c: "劈", w: "劈开" },
-                            { c: "缓", w: "缓慢" }, { c: "浊", w: "浑浊" }, { c: "丈", w: "丈夫" }, { c: "撑", w: "支撑" },
-                            { c: "踢", w: "踢球" }, { c: "累", w: "劳累" }, { c: "液", w: "液体" }, { c: "奔", w: "奔跑" },
-                            { c: "茂", w: "茂盛" }, { c: "滋", w: "滋润" }
-                        ]
-                    },
-                    {
-                        id: 4113, title: "课文13", chars: [
-                            { c: "曰", w: "子曰" }, { c: "溺", w: "溺水" }, { c: "返", w: "返回" }, { c: "衔", w: "衔接" }
-                        ]
-                    },
-                    {
-                        id: 4114, title: "课文14", chars: [
-                            { c: "悲", w: "悲伤" }, { c: "惨", w: "惨烈" }, { c: "兽", w: "野兽" }, { c: "佩", w: "佩服" },
-                            { c: "坚", w: "坚持" }, { c: "违", w: "违反" }, { c: "抗", w: "抵抗" }, { c: "环", w: "环境" },
-                            { c: "锁", w: "锁链" }, { c: "既", w: "既然" }, { c: "狠", w: "狠心" }, { c: "著", w: "著名" },
-                            { c: "愤", w: "愤怒" }, { c: "获", w: "获得" }
-                        ]
-                    },
-                    {
-                        id: 4116, title: "课文16", chars: [
-                            { c: "唉", w: "唉声" }, { c: "呆", w: "呆住" }, { c: "奈", w: "无奈" }, { c: "巢", w: "鸟巢" },
-                            { c: "齿", w: "牙齿" }, { c: "躯", w: "身躯" }, { c: "掩", w: "掩护" }, { c: "幼", w: "幼小" },
-                            { c: "搏", w: "搏斗" }, { c: "庞", w: "庞大" }, { c: "量", w: "重量" }, { c: "愣", w: "愣住" }
-                        ]
-                    },
-                    {
-                        id: 4117, title: "课文17", chars: [
-                            { c: "级", w: "年级" }, { c: "链", w: "链条" }, { c: "颤", w: "颤抖" }, { c: "攀", w: "攀登" },
-                            { c: "猴", w: "猴子" }, { c: "念", w: "思念" }, { c: "辨", w: "辨别" }, { c: "呵", w: "呵护" }
-                        ]
-                    },
-                    {
-                        id: 4118, title: "课文18", chars: [
-                            { c: "摸", w: "抚摸" }, { c: "墓", w: "坟墓" }, { c: "跪", w: "下跪" }, { c: "捶", w: "捶打" },
-                            { c: "绕", w: "环绕" }, { c: "顽", w: "顽皮" }, { c: "脖", w: "脖子" }, { c: "脱", w: "脱掉" },
-                            { c: "概", w: "大概" }, { c: "惹", w: "惹事" }, { c: "昏", w: "昏迷" }, { c: "握", w: "握手" },
-                            { c: "摔", w: "摔倒" }, { c: "凭", w: "凭借" }, { c: "掐", w: "掐住" }
-                        ]
-                    },
-                    {
-                        id: 4119, title: "课文19", chars: [
-                            { c: "班", w: "班级" }, { c: "鼓", w: "鼓励" }, { c: "殷", w: "殷切" }, { c: "俩", w: "俩人" },
-                            { c: "练", w: "练习" }, { c: "套", w: "一套" }, { c: "裤", w: "裤子" }, { c: "逃", w: "逃跑" },
-                            { c: "亏", w: "亏损" }, { c: "挖", w: "挖掘" }, { c: "撤", w: "撤退" }, { c: "堂", w: "课堂" },
-                            { c: "砸", w: "砸碎" }, { c: "锅", w: "铁锅" }
-                        ]
-                    },
-                    {
-                        id: 4120, title: "课文20", chars: [
-                            { c: "否", w: "是否" }, { c: "旋", w: "旋转" }, { c: "况", w: "情况" }, { c: "败", w: "失败" },
-                            { c: "椅", w: "椅子" }, { c: "尤", w: "尤其" }, { c: "恨", w: "仇恨" }, { c: "帅", w: "元帅" },
-                            { c: "预", w: "预备" }, { c: "溃", w: "溃败" }, { c: "品", w: "产品" }, { c: "丑", w: "丑陋" }, { c: "豪", w: "豪华" }
-                        ]
-                    },
-                    {
-                        id: 4121, title: "课文21", chars: [
-                            { c: "塞", w: "塞外" }, { c: "秦", w: "秦朝" }, { c: "征", w: "出征" }, { c: "词", w: "词语" },
-                            { c: "催", w: "催促" }, { c: "醉", w: "陶醉" }, { c: "杰", w: "杰出" }, { c: "亦", w: "亦然" },
-                            { c: "雄", w: "雄伟" }, { c: "项", w: "项目" }
-                        ]
-                    },
-                    {
-                        id: 4122, title: "课文22", chars: [
-                            { c: "肃", w: "严肃" }, { c: "默", w: "沉默" }, { c: "晌", w: "晌午" }, { c: "振", w: "振作" },
-                            { c: "胸", w: "胸怀" }, { c: "怀", w: "怀念" }, { c: "赞", w: "赞美" }, { c: "效", w: "效果" },
-                            { c: "凡", w: "平凡" }, { c: "顾", w: "照顾" }, { c: "训", w: "训练" }, { c: "斤", w: "斤两" }
-                        ]
-                    },
-                    {
-                        id: 4125, title: "课文25", chars: [
-                            { c: "戒", w: "戒备" }, { c: "尝", w: "尝试" }, { c: "诸", w: "诸位" }, { c: "竞", w: "竞争" }, { c: "唯", w: "唯一" }
-                        ]
-                    },
-                    {
-                        id: 4126, title: "课文26", chars: [
-                            { c: "豹", w: "豹子" }, { c: "派", w: "派遣" }, { c: "娶", w: "娶亲" }, { c: "媳", w: "媳妇" },
-                            { c: "妇", w: "妇女" }, { c: "淹", w: "淹没" }, { c: "逼", w: "逼迫" }, { c: "浮", w: "漂浮" },
-                            { c: "旱", w: "干旱" }, { c: "徒", w: "徒弟" }, { c: "扔", w: "扔掉" }, { c: "饶", w: "饶恕" },
-                            { c: "骗", w: "欺骗" }, { c: "灌", w: "灌溉" }, { c: "溉", w: "灌溉" }
-                        ]
-                    }
+                    // 图片中的写字表
+                    makeCharLesson(44101, "写字表", "第1课", "据随堤顿逐渐塌墙浩崩霎余"),
+                    makeCharLesson(44102, "写字表", "第2课", "繁怀寂谈熟躺模糊围舞"),
+                    makeCharLesson(44104, "写字表", "第4课", "舒适揭晓滚滑擦探曾沟涨"),
+                    makeCharLesson(44105, "写字表", "第5课", "蚊即题绳嘴蝇研究驾驶"),
+                    makeCharLesson(44106, "写字表", "第6课", "帽脑袋假扣懂溜筒摆玻璃"),
+                    makeCharLesson(44142, "写字表", "语文园地（二）", "纲揍锈沫综氧账矿俱"),
+                    makeCharLesson(44108, "写字表", "第8课", "残铺壁横侧峰庐缘降评章输"),
+                    makeCharLesson(44109, "写字表", "第9课", "虎脚操嫩隙柄触痕迹瞧"),
+                    makeCharLesson(44110, "写字表", "第10课", "宅毫重选择址厅专修较腿增"),
+                    makeCharLesson(44111, "写字表", "第11课", "醒翻缓踏丈撑疲蹦耀肢整"),
+                    makeCharLesson(44112, "写字表", "第12课", "填帝曰娃衔"),
+                    makeCharLesson(44113, "写字表", "第13课", "喷颓败故佩忍既遭屈肝脏获"),
+                    makeCharLesson(44144, "写字表", "语文园地（四）", "卉玫瑰牡丹蕾茉莉棠"),
+                    makeCharLesson(44115, "写字表", "第15课", "嗅猛烈奈躯掩浑栖牲庞强量"),
+                    makeCharLesson(44116, "写字表", "第16课", "哩陡级链颤纪攀猴呵啦鼓"),
+                    makeCharLesson(44117, "写字表", "第17课", "峻旋扩砖筑隔仗扶耗智慧"),
+                    makeCharLesson(44118, "写字表", "第18课", "绕幅裁斧腰煌镜隐狮"),
+                    makeCharLesson(44146, "写字表", "语文园地（六）", "萨昭陵寝堰尼绸廊"),
+                    makeCharLesson(44120, "写字表", "第20课", "鹅骑拳竖竞胸鞋拖胳膊握摔"),
+                    makeCharLesson(44121, "写字表", "第21课", "表演俩练捧示技撒推哄堂摘"),
+                    makeCharLesson(44123, "写字表", "第23课", "戎诸竞唯"),
+                    makeCharLesson(44147, "写字表", "语文园地（七）", "韭芥椒蒜薯藕芋姜"),
+                    makeCharLesson(44124, "写字表", "第24课", "席抛激奉训亿勤邀"),
+                    makeCharLesson(44125, "写字表", "第25课", "崛肃脆默晰离凡惩斥燃"),
+                    makeCharLesson(44127, "写字表", "第27课", "词葡萄杯寒秦将杰鬼雄项"),
+
+                    // 图片中的识字表
+                    makeCharLesson(44201, "识字表", "第1课", "盐薄隆鼎沸浩崩霎余漫吼"),
+                    makeCharLesson(44202, "识字表", "第2课", "昧坠萤"),
+                    makeCharLesson(44203, "识字表", "第3课", "巢苇瞬穗罗霸"),
+                    makeCharLesson(44204, "识字表", "第4课", "豌僵预揭囚劈框吻脏溢健康"),
+                    makeCharLesson(44205, "识字表", "第5课", "蝙蝠蛾避锐蝇障碍荧屏驾"),
+                    makeCharLesson(44206, "识字表", "第6课", "橱蕉扣嚷溜筒董"),
+                    makeCharLesson(44207, "识字表", "第7课", "忌将获赢拳跌测输谋划策荐"),
+                    makeCharLesson(44242, "识字表", "语文园地（二）", "纲揍锈沫综氧账矿俱"),
+                    makeCharLesson(44208, "识字表", "第8课", "暮残瑟缘降骚评逊"),
+                    makeCharLesson(44209, "识字表", "第9课", "茎柄蜗曲萎"),
+                    makeCharLesson(44210, "识字表", "第10课", "蟋蟀宅慎址畅掘倾置糙朴燥"),
+                    makeCharLesson(44211, "识字表", "第11课", "斧缓浊丈肢躯液"),
+                    makeCharLesson(44212, "识字表", "第12课", "曰溺"),
+                    makeCharLesson(44213, "识字表", "第13课", "斯悲惨盗驰佩违锁遭肝脏愤砸"),
+                    makeCharLesson(44214, "识字表", "第14课", "兽措陷混捡燃炼熄浆杀颂"),
+                    makeCharLesson(44244, "识字表", "语文园地（四）", "卉玫瑰牡丹蕾茉莉棠"),
+                    makeCharLesson(44215, "识字表", "第15课", "嗅奈拯嘶哑牺牲庞"),
+                    makeCharLesson(44216, "识字表", "第16课", "链颤攀辫呵"),
+                    makeCharLesson(44217, "识字表", "第17课", "峻基础扩砖屯兵堡垒仗斥耗"),
+                    makeCharLesson(44218, "识字表", "第18课", "殿漆琉佛煌"),
+                    makeCharLesson(44219, "识字表", "第19课", "享誉宏皇率着靴誓塑惟肖拟逼"),
+                    makeCharLesson(44246, "识字表", "语文园地（六）", "萨昭陵寝堰尼绸廊"),
+                    makeCharLesson(44220, "识字表", "第20课", "鹅屁股谓捶顽吁膊瓶欺掐"),
+                    makeCharLesson(44221, "识字表", "第21课", "露羡殷逗撇啊霉亏撤哄拙唉"),
+                    makeCharLesson(44222, "识字表", "第22课", "钉质岳削废骂帅衅扭彻溃豪"),
+                    makeCharLesson(44223, "识字表", "第23课", "戎诸竞唯"),
+                    makeCharLesson(44247, "识字表", "语文园地（七）", "韭芥椒蒜薯藕芋姜"),
+                    makeCharLesson(44224, "识字表", "第24课", "菲抛奉亿邀"),
+                    makeCharLesson(44225, "识字表", "第25课", "崛范魏默晰惑轧惩肇斥辱"),
+                    makeCharLesson(44226, "识字表", "第26课", "昔茅炕索媚"),
+                    makeCharLesson(44227, "识字表", "第27课", "催君征塞秦杰鬼")
                 ]
             },
             "grade4_2": {
@@ -2412,12 +2335,6 @@
                             setFeedback({ text: "笔顺或位置不对", type: "error" });
                             const c = document.getElementById('hanzi-box');
                             if (c) { c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); }
-                            // 自动加入收藏夹
-                            const currentItem = wordList[currentIndex];
-                            if (currentItem && !favorites.find(f => f.c === currentItem.c && f.w === currentItem.w)) {
-                                const newFavs = [...favorites, currentItem];
-                                setFavorites(newFavs);
-                            }
                         },
                         onCorrectStroke: () => setFeedback({ text: "正确", type: "success" }),
                         onComplete: () => {
@@ -2652,7 +2569,7 @@
                                     className="bg-yellow-400 hover:bg-yellow-500 text-gray-900 px-6 py-2.5 rounded-full shadow-lg shadow-yellow-300 transition-all flex items-center gap-2 font-bold mx-auto border-2 border-yellow-500"
                                 >
                                     <i className="fas fa-star"></i> 我的收藏夹
-                                    <span className="bg-yellow-600 text-white px-2 py-0.5 rounded-full text-sm">{favorites.length} 个错字</span>
+                                    <span className="bg-yellow-600 text-white px-2 py-0.5 rounded-full text-sm">{favorites.length} 个生字</span>
                                 </button>
                             )}
                         </header>
@@ -2721,8 +2638,9 @@
                         </header>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                            {currentBook.lessons.map(lesson => {
+                            {currentBook.lessons.map((lesson, index) => {
                                 const isCompleted = !!completedLessons[lesson.id];
+                                const isNewSection = lesson.section && (index === 0 || currentBook.lessons[index - 1].section !== lesson.section);
                                 const resetLesson = (e) => {
                                     e.stopPropagation();
                                     if (confirm(`确定要重置「${lesson.title}」的完成状态吗？`)) {
@@ -2732,40 +2650,48 @@
                                     }
                                 };
                                 return (
-                                    <div
-                                        key={lesson.id}
-                                        onClick={() => startLesson(lesson)}
-                                        className={`bg-white hover:border-blue-400 group cursor-pointer rounded-2xl p-5 border shadow-sm hover:shadow-xl transition-all duration-300 relative overflow-hidden ${isCompleted ? 'border-green-400 bg-green-50/30' : 'border-gray-100'}`}
-                                    >
-                                        {/* 完成标记 */}
-                                        {isCompleted && (
-                                            <div className="absolute top-2 right-2 flex items-center gap-1">
-                                                <span className="bg-green-500 text-white text-xs px-2 py-0.5 rounded-full flex items-center gap-1 shadow">
-                                                    <i className="fas fa-check"></i> 已完成
-                                                </span>
-                                                <button
-                                                    onClick={resetLesson}
-                                                    className="bg-gray-200 hover:bg-red-100 text-gray-500 hover:text-red-500 w-5 h-5 rounded-full flex items-center justify-center text-xs transition-colors"
-                                                    title="重置完成状态"
-                                                >
-                                                    <i className="fas fa-undo"></i>
-                                                </button>
+                                    <React.Fragment key={lesson.id}>
+                                        {isNewSection && (
+                                            <div className="col-span-full flex items-center gap-3 pt-2 first:pt-0">
+                                                <h2 className="text-xl font-bold text-gray-800">{lesson.section}</h2>
+                                                <div className="h-px flex-1 bg-gray-200"></div>
                                             </div>
                                         )}
-                                        <div className="flex justify-between items-start mb-4">
-                                            <h3 className={`font-bold text-lg transition-colors ${isCompleted ? 'text-green-700' : 'text-gray-800 group-hover:text-blue-600'}`}>{lesson.title}</h3>
-                                            {!isCompleted && (
-                                                <span className="bg-gray-50 text-gray-400 text-xs px-2.5 py-1 rounded-full font-mono">
-                                                    {lesson.chars.length}字
-                                                </span>
+                                        <div
+                                            onClick={() => startLesson(lesson)}
+                                            className={`bg-white hover:border-blue-400 group cursor-pointer rounded-2xl p-5 border shadow-sm hover:shadow-xl transition-all duration-300 relative overflow-hidden ${isCompleted ? 'border-green-400 bg-green-50/30' : 'border-gray-100'}`}
+                                        >
+                                            {/* 完成标记 */}
+                                            {isCompleted && (
+                                                <div className="absolute top-2 right-2 flex items-center gap-1">
+                                                    <span className="bg-green-500 text-white text-xs px-2 py-0.5 rounded-full flex items-center gap-1 shadow">
+                                                        <i className="fas fa-check"></i> 已完成
+                                                    </span>
+                                                    <button
+                                                        onClick={resetLesson}
+                                                        className="bg-gray-200 hover:bg-red-100 text-gray-500 hover:text-red-500 w-5 h-5 rounded-full flex items-center justify-center text-xs transition-colors"
+                                                        title="重置完成状态"
+                                                    >
+                                                        <i className="fas fa-undo"></i>
+                                                    </button>
+                                                </div>
                                             )}
+                                            <div className="flex justify-between items-start mb-4">
+                                                <h3 className={`font-bold text-lg transition-colors ${isCompleted ? 'text-green-700' : 'text-gray-800 group-hover:text-blue-600'}`}>{lesson.title}</h3>
+                                                {!isCompleted && (
+                                                    <span className="bg-gray-50 text-gray-400 text-xs px-2.5 py-1 rounded-full font-mono">
+                                                        {lesson.chars.length}字
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <div className="flex flex-wrap gap-1.5 opacity-60 group-hover:opacity-100 transition-opacity">
+                                                {lesson.chars.slice(0, 12).map((char, i) => (
+                                                    <span key={i} className={`text-sm px-1.5 py-0.5 rounded ${isCompleted ? 'text-green-600 bg-green-100/50' : 'text-gray-600 bg-gray-50'}`}>{char.c}</span>
+                                                ))}
+                                            </div>
                                         </div>
-                                        <div className="flex flex-wrap gap-1.5 opacity-60 group-hover:opacity-100 transition-opacity">
-                                            {lesson.chars.slice(0, 12).map((char, i) => (
-                                                <span key={i} className={`text-sm px-1.5 py-0.5 rounded ${isCompleted ? 'text-green-600 bg-green-100/50' : 'text-gray-600 bg-gray-50'}`}>{char.c}</span>
-                                            ))}
-                                        </div>
-                                    </div>)
+                                    </React.Fragment>
+                                )
                             })}
                         </div>
                     </div>
@@ -2804,7 +2730,7 @@
                             <div className="flex-1 flex flex-col items-center justify-center text-gray-400">
                                 <i className="fas fa-star text-6xl text-gray-200 mb-4"></i>
                                 <p className="text-lg">收藏夹是空的</p>
-                                <p className="text-sm mt-2">在听写时点击星星可以收藏错字</p>
+                                <p className="text-sm mt-2">在预览或听写时点击星星即可手动收藏</p>
                             </div>
                         ) : (
                             <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-gray-100 flex-1 overflow-y-auto">
