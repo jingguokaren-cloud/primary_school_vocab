@@ -4946,7 +4946,8 @@
         };
 
         // 辅助函数
-        const REQUIRED_REPS = 3; // 每个字要求书写 3 遍
+        const BASE_REPS = 1;    // 全对只需写 1 遍
+        const PENALTY_REPS = 3; // 写错需要写 3 遍
 
         const getItemChars = (item) => {
             if (!item || !item.c) return [];
@@ -5071,6 +5072,7 @@
             const [currentIndex, setCurrentIndex] = useState(0);
             const [charSubIndex, setCharSubIndex] = useState(0);
             const [itemCharReps, setItemCharReps] = useState([0]);
+            const [itemCharTargets, setItemCharTargets] = useState([BASE_REPS]);
             const [favorites, setFavorites] = useState([]);
             // 已完成的课程 { "lessonId": true }
             const [completedLessons, setCompletedLessons] = useState({});
@@ -5088,6 +5090,7 @@
             const initTimerRef = useRef(null);
             const transitionTimerRef = useRef(null);
             const itemCharRepsRef = useRef([0]);
+            const itemCharTargetsRef = useRef([BASE_REPS]);
             const wordListRef = useRef([]);
             const currentIndexRef = useRef(0);
             const currentLessonRef = useRef(null);
@@ -5233,8 +5236,11 @@
             const resetItemProgress = (item) => {
                 const chars = getItemChars(item);
                 const zeros = chars.length > 0 ? chars.map(() => 0) : [0];
+                const bases = chars.length > 0 ? chars.map(() => BASE_REPS) : [BASE_REPS];
                 itemCharRepsRef.current = zeros;
+                itemCharTargetsRef.current = bases;
                 setItemCharReps(zeros);
+                setItemCharTargets(bases);
                 setCharSubIndex(0);
             };
 
@@ -5305,18 +5311,36 @@
             const startQuiz = (wInstance, char, gen, subIdx) => {
                 if (!wInstance) return;
                 const currentDone = itemCharRepsRef.current[subIdx] || 0;
-                const displayPass = Math.min(currentDone + 1, REQUIRED_REPS);
+                const currentTarget = itemCharTargetsRef.current[subIdx] || BASE_REPS;
+                const displayPass = Math.min(currentDone + 1, currentTarget);
                 setFeedback({
-                    text: currentDone >= REQUIRED_REPS
-                        ? `已完成 ${REQUIRED_REPS} 遍，可继续巩固练习`
-                        : `听写中 · 第 ${displayPass}/${REQUIRED_REPS} 遍`,
+                    text: currentDone >= currentTarget
+                        ? `已完成 ${currentDone}/${currentTarget} 遍，可继续巩固练习`
+                        : (currentTarget > BASE_REPS
+                            ? `巩固中 · 第 ${displayPass}/${currentTarget} 遍`
+                            : `听写中 · 写对 1 遍即过`),
                     type: "info"
                 });
                 try {
                     wInstance.quiz({
                         onMistake: () => {
                             if (gen !== writerGenRef.current) return;
-                            setFeedback({ text: "笔顺或位置不对", type: "error" });
+                            const list = wordListRef.current;
+                            const idx = currentIndexRef.current;
+                            const item = list[idx];
+                            const chars = getItemChars(item);
+                            const prevTargets = itemCharTargetsRef.current.length === chars.length
+                                ? itemCharTargetsRef.current
+                                : chars.map(() => BASE_REPS);
+                            if ((prevTargets[subIdx] || BASE_REPS) < PENALTY_REPS) {
+                                const nextTargets = [...prevTargets];
+                                nextTargets[subIdx] = PENALTY_REPS;
+                                itemCharTargetsRef.current = nextTargets;
+                                setItemCharTargets(nextTargets);
+                                setFeedback({ text: `写错啦，这个字要写 ${PENALTY_REPS} 遍巩固哦`, type: "error" });
+                            } else {
+                                setFeedback({ text: "笔顺或位置不对", type: "error" });
+                            }
                             const c = document.getElementById('hanzi-box');
                             if (c) { c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); }
                         },
@@ -5333,15 +5357,20 @@
                             const prevReps = itemCharRepsRef.current.length === chars.length
                                 ? itemCharRepsRef.current
                                 : chars.map(() => 0);
+                            const prevTargets = itemCharTargetsRef.current.length === chars.length
+                                ? itemCharTargetsRef.current
+                                : chars.map(() => BASE_REPS);
+                            const charTarget = prevTargets[subIdx] || BASE_REPS;
                             const nextReps = [...prevReps];
-                            const updatedCount = Math.min((nextReps[subIdx] || 0) + 1, REQUIRED_REPS);
+                            const updatedCount = Math.min((nextReps[subIdx] || 0) + 1, charTarget);
                             nextReps[subIdx] = updatedCount;
                             itemCharRepsRef.current = nextReps;
                             setItemCharReps(nextReps);
 
-                            if (updatedCount < REQUIRED_REPS) {
+                            if (updatedCount < charTarget) {
+                                const remain = charTarget - updatedCount;
                                 setFeedback({
-                                    text: `第 ${updatedCount}/${REQUIRED_REPS} 遍写对啦！再写一遍`,
+                                    text: `第 ${updatedCount}/${charTarget} 遍写完啦！再写 ${remain} 遍巩固`,
                                     type: "success"
                                 });
                                 transitionTimerRef.current = setTimeout(() => {
@@ -5351,15 +5380,17 @@
                                 return;
                             }
 
-                            // 当前字已完成 3 遍，检查当前词是否还有未完成的字
-                            let nextSub = nextReps.findIndex((r, i) => i > subIdx && r < REQUIRED_REPS);
+                            // 当前字已达标（全对1遍 / 写错3遍），检查当前词是否还有未达标的字
+                            let nextSub = nextReps.findIndex((r, i) => i > subIdx && r < (prevTargets[i] || BASE_REPS));
                             if (nextSub === -1) {
-                                nextSub = nextReps.findIndex(r => r < REQUIRED_REPS);
+                                nextSub = nextReps.findIndex((r, i) => r < (prevTargets[i] || BASE_REPS));
                             }
 
                             if (nextSub !== -1) {
                                 setFeedback({
-                                    text: `「${char}」3 遍完成！准备写下一个字`,
+                                    text: charTarget === BASE_REPS
+                                        ? `「${char}」一次写对！准备写下一个字`
+                                        : `「${char}」${charTarget} 遍巩固完成！准备写下一个字`,
                                     type: "success"
                                 });
                                 transitionTimerRef.current = setTimeout(() => {
@@ -5370,11 +5401,16 @@
                             }
 
                             // 当前字/词全部完成
+                            const allFirstTry = prevTargets.every(t => t === BASE_REPS);
                             playAudio("真棒");
                             setFeedback({
-                                text: chars.length > 1
-                                    ? `「${item.c}」每个字 3 遍全部完成！🎉`
-                                    : `「${char}」3 遍全部完成！🎉`,
+                                text: allFirstTry
+                                    ? (chars.length > 1
+                                        ? `「${item.c}」一次写对，全部过关！🎉`
+                                        : `「${char}」一次写对，直接过关！🎉`)
+                                    : (chars.length > 1
+                                        ? `「${item.c}」全部完成！🎉`
+                                        : `「${char}」${charTarget} 遍巩固完成！🎉`),
                                 type: "success"
                             });
                             const lesson = currentLessonRef.current;
@@ -5398,10 +5434,13 @@
                 const targetChar = chars[safeSub];
                 const spokenKey = `${currentIndex}|${wordList.length}|${item.w}|${item.c}`;
 
-                if (itemCharRepsRef.current.length !== chars.length) {
+                if (itemCharRepsRef.current.length !== chars.length || itemCharTargetsRef.current.length !== chars.length) {
                     const zeros = chars.map(() => 0);
+                    const bases = chars.map(() => BASE_REPS);
                     itemCharRepsRef.current = zeros;
+                    itemCharTargetsRef.current = bases;
                     setItemCharReps(zeros);
+                    setItemCharTargets(bases);
                 }
 
                 if (initTimerRef.current) clearTimeout(initTimerRef.current);
@@ -5825,12 +5864,14 @@
                 const safeSubIndex = charSubIndex < targetChars.length ? charSubIndex : 0;
                 const activeChar = targetChars[safeSubIndex] || '';
                 const repsForItem = itemCharReps.length === targetChars.length ? itemCharReps : targetChars.map(() => 0);
+                const targetsForItem = itemCharTargets.length === targetChars.length ? itemCharTargets : targetChars.map(() => BASE_REPS);
                 const activeRepDone = repsForItem[safeSubIndex] || 0;
-                const isItemComplete = targetChars.length > 0 && repsForItem.every(r => r >= REQUIRED_REPS);
+                const activeTarget = targetsForItem[safeSubIndex] || BASE_REPS;
+                const isItemComplete = targetChars.length > 0 && repsForItem.every((r, i) => r >= (targetsForItem[i] || BASE_REPS));
 
                 const isFav = favorites.some(f => f.c === currentItem.c && f.w === currentItem.w);
                 const displayWord = isWordItem
-                    ? targetChars.map((ch, i) => (repsForItem[i] >= REQUIRED_REPS ? ch : '□')).join(' ')
+                    ? targetChars.map((ch, i) => (repsForItem[i] >= (targetsForItem[i] || BASE_REPS) ? ch : '□')).join(' ')
                     : (currentItem.w
                         ? (isItemComplete ? currentItem.w : currentItem.w.replace(currentItem.c, '□'))
                         : (isItemComplete ? currentItem.c : '听写'));
@@ -5864,7 +5905,7 @@
                             <div className="flex items-center gap-2">
                                 <div className="text-gray-800 font-bold text-lg">{currentIndex + 1} <span className="text-gray-400 text-sm">/ {wordList.length}</span></div>
                                 <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 font-medium">
-                                    {isWordItem ? '词语听写' : '每字3遍'}
+                                    {isWordItem ? '词语听写' : '对1错3'}
                                 </span>
                             </div>
                             <button onClick={() => toggleFavorite(currentItem)} className={`p-2 rounded-full transition-colors ${isFav ? 'text-yellow-500 bg-yellow-50' : 'text-gray-300'}`}>
@@ -5886,13 +5927,15 @@
                                     </div>
                                 </div>
 
-                                {/* 词语分字槽位 & 每字 3 遍进度 */}
+                                {/* 词语分字槽位 & 书写进度（全对 1 遍，写错 3 遍） */}
                                 <div className="w-full flex flex-col items-center gap-1.5 mb-2">
                                     {isWordItem && (
                                         <div className="flex flex-wrap items-center justify-center gap-2">
                                             {targetChars.map((ch, idx) => {
                                                 const doneCount = repsForItem[idx] || 0;
-                                                const slotDone = doneCount >= REQUIRED_REPS;
+                                                const slotTarget = targetsForItem[idx] || BASE_REPS;
+                                                const slotDone = doneCount >= slotTarget;
+                                                const isPenalty = slotTarget > BASE_REPS && !slotDone;
                                                 const isActive = idx === safeSubIndex;
                                                 return (
                                                     <button
@@ -5900,26 +5943,34 @@
                                                         onClick={() => handleSelectSubChar(idx)}
                                                         className={`px-3 py-1 rounded-xl border-2 text-sm font-bold flex items-center gap-1.5 transition-all ${slotDone
                                                             ? (isActive ? 'border-green-500 bg-green-100 text-green-700' : 'border-green-300 bg-green-50 text-green-700')
-                                                            : (isActive ? 'border-blue-500 bg-blue-50 text-blue-700 shadow-sm' : 'border-gray-200 bg-gray-50 text-gray-500')
+                                                            : (isPenalty
+                                                                ? (isActive ? 'border-yellow-500 bg-yellow-50 text-yellow-700 shadow-sm' : 'border-yellow-300 bg-yellow-50 text-yellow-700')
+                                                                : (isActive ? 'border-blue-500 bg-blue-50 text-blue-700 shadow-sm' : 'border-gray-200 bg-gray-50 text-gray-500'))
                                                             }`}
                                                     >
                                                         <span>{slotDone ? ch : '□'}</span>
-                                                        <span className="text-xs font-mono opacity-80">{doneCount}/{REQUIRED_REPS}</span>
+                                                        <span className="text-xs font-mono opacity-80">{doneCount}/{slotTarget}</span>
                                                     </button>
                                                 );
                                             })}
                                         </div>
                                     )}
                                     <div className="flex items-center gap-2 text-xs font-bold text-gray-600">
-                                        <span>{activeRepDone >= REQUIRED_REPS ? `本字已完成 ${REQUIRED_REPS}/${REQUIRED_REPS} 遍` : `第 ${activeRepDone + 1} / ${REQUIRED_REPS} 遍`}</span>
+                                        <span>
+                                            {activeRepDone >= activeTarget
+                                                ? (activeTarget === BASE_REPS ? '本字一次写对 ✓' : `本字已巩固 ${activeRepDone}/${activeTarget} 遍 ✓`)
+                                                : (activeTarget > BASE_REPS
+                                                    ? `巩固练习 · 第 ${activeRepDone + 1} / ${activeTarget} 遍`
+                                                    : `第 1 / 1 遍（写错需写 ${PENALTY_REPS} 遍）`)}
+                                        </span>
                                         <div className="flex items-center gap-1.5">
-                                            {[0, 1, 2].map(dotIdx => (
+                                            {Array.from({ length: activeTarget }).map((_, dotIdx) => (
                                                 <span
                                                     key={dotIdx}
                                                     className={`w-3 h-3 rounded-full border transition-all ${dotIdx < activeRepDone
                                                         ? 'bg-green-500 border-green-500'
-                                                        : (dotIdx === activeRepDone && !isItemComplete
-                                                            ? 'bg-blue-200 border-blue-500'
+                                                        : (dotIdx === activeRepDone && activeRepDone < activeTarget
+                                                            ? (activeTarget > BASE_REPS ? 'bg-yellow-200 border-yellow-500' : 'bg-blue-200 border-blue-500')
                                                             : 'bg-gray-100 border-gray-300')
                                                         }`}
                                                 ></span>
@@ -5972,7 +6023,7 @@
                             <i className="fas fa-check"></i>
                         </div>
                         <h2 className="text-3xl font-bold text-gray-800 mb-2">听写完成</h2>
-                        <p className="text-gray-500 mb-8">本次练习共 {wordList.length} {getListUnitLabel(wordList)}（每个字 {REQUIRED_REPS} 遍）</p>
+                        <p className="text-gray-500 mb-8">本次练习共 {wordList.length} {getListUnitLabel(wordList)}（全对 {BASE_REPS} 遍，写错 {PENALTY_REPS} 遍）</p>
                         <div className="flex gap-4">
                             <button onClick={() => safeSetMode('select')} className="px-8 py-3 rounded-full bg-gray-100 text-gray-600 font-bold hover:bg-gray-200 transition">返回课本</button>
                             <button
